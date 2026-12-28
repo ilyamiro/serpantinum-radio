@@ -16,16 +16,16 @@ Item {
         "code": country.code,
         "at": country.at,
         "point": toPoint(country.at[0], country.at[1]),
-        "rings": country.rings.map(ring => {
-            const points = [];
-            for (let i = 0; i < ring.length; i += 2) points.push(toPoint(ring[i], ring[i + 1]));
-            return points;
-        })
+        "dot": country.rings.length === 0,
+        "rings": country.rings.map(outline),
+        "detail": country.detail,
+        "outlines": null
     }))
 
     property real zoom: 1
     property real magnified: zoom
     readonly property real reach: radius * magnified
+    readonly property bool near: magnified > 1.5
     property real longitude: 10
     property real latitude: 25
     property point grabbed: Qt.point(0, 0)
@@ -37,6 +37,34 @@ Item {
         const a = east * Math.PI / 180;
         const b = north * Math.PI / 180;
         return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)];
+    }
+
+    function dot(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function outline(ring) {
+        const points = [];
+        const sum = [0, 0, 0];
+        for (let i = 0; i < ring.length; i += 2) {
+            const point = toPoint(ring[i], ring[i + 1]);
+            points.push(point);
+            for (let axis = 0; axis < 3; axis++) sum[axis] += point[axis];
+        }
+        const length = Math.hypot(...sum);
+        const centre = sum.map(value => value / length);
+        const spread = Math.acos(Math.max(-1, Math.min(1, points.reduce((least, point) => Math.min(least, dot(point, centre)), 1))));
+        return { "ring": ring, "points": points, "centre": centre, "spread": spread };
+    }
+
+    function outlines(place) {
+        if (!near) return place.rings;
+        if (!place.outlines) place.outlines = place.detail.map(outline);
+        return place.outlines;
+    }
+
+    function within(shape, direction, angle) {
+        return Math.acos(Math.max(-1, Math.min(1, dot(shape.centre, direction)))) < shape.spread + angle;
     }
 
     function wrap(degrees) {
@@ -57,14 +85,14 @@ Item {
         let nearest = "";
         let closest = -1;
         for (const place of places) {
-            const closeness = place.point[0] * here[0] + place.point[1] * here[1] + place.point[2] * here[2];
-            if (place.rings.length === 0 && closeness > 0.9998) return place.code;
+            const closeness = dot(place.point, here);
+            if (place.dot && closeness > 0.9998) return place.code;
             if (closeness > closest) {
                 closest = closeness;
                 nearest = place.code;
             }
         }
-        const under = World.countries.filter(one => one.rings.some(ring => inside(ring, x, north)));
+        const under = places.filter(one => outlines(one).some(shape => within(shape, here, 0.01) && (inside(shape.ring, x, north) || inside(shape.ring, x + 360, north))));
         return under.length > 0 ? under[under.length - 1].code : nearest;
     }
 
@@ -147,7 +175,8 @@ Item {
             const right = [-Math.sin(a), Math.cos(a), 0];
             const up = [-Math.sin(b) * Math.cos(a), -Math.sin(b) * Math.sin(a), Math.cos(b)];
             const front = [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)];
-            const along = (point, axis) => point[0] * axis[0] + point[1] * axis[1] + point[2] * axis[2];
+            const along = root.dot;
+            const view = Math.asin(Math.min(1, Math.hypot(middle, centre) / reach));
             const land = root.plugin.theme.overlay0;
             const accent = root.plugin.theme.mauve;
 
@@ -169,10 +198,10 @@ Item {
             for (const place of root.places) {
                 ctx.fillStyle = place.code === root.aimed ? accent : land;
                 ctx.strokeStyle = place.code === root.aimed ? accent : root.plugin.theme.surface1;
-                for (const ring of place.rings) {
-                    if (!ring.some(point => along(point, front) > 0)) continue;
+                for (const shape of root.outlines(place)) {
+                    if (!root.within(shape, front, view)) continue;
                     ctx.beginPath();
-                    for (const point of ring) {
+                    for (const point of shape.points) {
                         let x = along(point, right);
                         let y = along(point, up);
                         if (along(point, front) < 0) {
@@ -186,7 +215,7 @@ Item {
                     ctx.fill();
                     ctx.stroke();
                 }
-                if (place.rings.length === 0 && along(place.point, front) > 0) {
+                if (place.dot && along(place.point, front) > 0) {
                     ctx.beginPath();
                     ctx.arc(middle + along(place.point, right) * reach, centre - along(place.point, up) * reach, (place.code === root.aimed ? 4 : 1.2) * Math.sqrt(root.magnified), 0, Math.PI * 2);
                     ctx.fill();
