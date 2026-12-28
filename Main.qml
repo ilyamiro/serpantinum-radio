@@ -24,6 +24,7 @@ PluginMain {
     property var player: null
     property double playingSince: 0
     property bool settled: false
+    property bool popupShown: false
 
     property string tab: "popular"
     property string query: ""

@@ -47,6 +47,13 @@ Popup {
         else if (main.found.length === 0) main.load();
     }
 
+    Binding {
+        target: root.main
+        property: "popupShown"
+        value: root.shown
+        when: root.main !== null
+    }
+
     ParallelAnimation {
         id: introAnim
 
