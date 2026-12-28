@@ -299,6 +299,10 @@ Popup {
 
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.topMargin: -plugin.s(16)
+                        Layout.leftMargin: -plugin.s(16)
+                        Layout.rightMargin: -plugin.s(16)
+                        Layout.bottomMargin: -plugin.s(4)
                         plugin: root.plugin
                         picked: root.main ? root.main.country : ""
                         shown: root.shown && root.onGlobe

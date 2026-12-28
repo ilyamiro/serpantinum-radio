@@ -9,7 +9,7 @@ Item {
     property string picked: ""
     property bool shown: false
 
-    readonly property real radius: Math.min(width, height) / 2
+    readonly property real radius: Math.min(width, height) / 2 - plugin.s(10)
     readonly property bool turning: drag.active
     readonly property string aimed: turning ? countryAt(longitude, latitude) : picked
     readonly property var places: World.countries.map(country => ({
@@ -134,13 +134,13 @@ Item {
     Canvas {
         id: canvas
 
-        anchors.centerIn: parent
-        width: root.radius * 2
-        height: width
+        anchors.fill: parent
 
         onPaint: {
             const ctx = getContext("2d");
-            const size = root.radius;
+            const middle = width / 2;
+            const centre = height / 2;
+            const corner = Math.min(root.plugin.theme.borderRadius, centre);
             const reach = root.reach;
             const a = root.longitude * Math.PI / 180;
             const b = root.latitude * Math.PI / 180;
@@ -153,7 +153,14 @@ Item {
 
             ctx.reset();
             ctx.beginPath();
-            ctx.arc(size, size, size, 0, Math.PI * 2);
+            ctx.moveTo(0, height);
+            ctx.arc(corner, corner, corner, Math.PI, Math.PI * 1.5);
+            ctx.arc(width - corner, corner, corner, Math.PI * 1.5, Math.PI * 2);
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.clip();
+            ctx.beginPath();
+            ctx.arc(middle, centre, reach, 0, Math.PI * 2);
             ctx.fillStyle = root.plugin.theme.surface1;
             ctx.fill();
             ctx.clip();
@@ -173,7 +180,7 @@ Item {
                             x /= length;
                             y /= length;
                         }
-                        ctx.lineTo(size + x * reach, size - y * reach);
+                        ctx.lineTo(middle + x * reach, centre - y * reach);
                     }
                     ctx.closePath();
                     ctx.fill();
@@ -181,7 +188,7 @@ Item {
                 }
                 if (place.rings.length === 0 && along(place.point, front) > 0) {
                     ctx.beginPath();
-                    ctx.arc(size + along(place.point, right) * reach, size - along(place.point, up) * reach, (place.code === root.aimed ? 4 : 1.2) * Math.sqrt(root.magnified), 0, Math.PI * 2);
+                    ctx.arc(middle + along(place.point, right) * reach, centre - along(place.point, up) * reach, (place.code === root.aimed ? 4 : 1.2) * Math.sqrt(root.magnified), 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
@@ -227,7 +234,7 @@ Item {
         onTapped: event => {
             const x = event.position.x - root.width / 2;
             const y = event.position.y - root.height / 2;
-            if (x * x + y * y < root.radius * root.radius) root.choose(root.countryAt(...root.place(event.position.x, event.position.y)));
+            if (x * x + y * y < root.reach * root.reach) root.choose(root.countryAt(...root.place(event.position.x, event.position.y)));
         }
     }
 
