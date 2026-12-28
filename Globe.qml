@@ -1,0 +1,220 @@
+import QtQuick
+import qs.sdk
+import "World.js" as World
+
+Item {
+    id: root
+
+    property var plugin: null
+    property string picked: ""
+    property bool shown: false
+
+    readonly property real radius: Math.min(width, height) / 2
+    readonly property bool turning: drag.active
+    readonly property string aimed: turning ? countryAt(longitude, latitude) : picked
+    readonly property var places: World.countries.map(country => ({
+        "code": country.code,
+        "at": country.at,
+        "point": toPoint(country.at[0], country.at[1]),
+        "rings": country.rings.map(ring => {
+            const points = [];
+            for (let i = 0; i < ring.length; i += 2) points.push(toPoint(ring[i], ring[i + 1]));
+            return points;
+        })
+    }))
+
+    property real longitude: 10
+    property real latitude: 25
+    property point grabbed: Qt.point(0, 0)
+
+    signal chosen(string code)
+
+    function toPoint(east, north) {
+        const a = east * Math.PI / 180;
+        const b = north * Math.PI / 180;
+        return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)];
+    }
+
+    function wrap(degrees) {
+        return ((degrees + 180) % 360 + 360) % 360 - 180;
+    }
+
+    function inside(ring, east, north) {
+        let result = false;
+        for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+            if (ring[i + 1] > north !== ring[j + 1] > north && east < (ring[j] - ring[i]) * (north - ring[i + 1]) / (ring[j + 1] - ring[i + 1]) + ring[i]) result = !result;
+        }
+        return result;
+    }
+
+    function countryAt(east, north) {
+        const x = wrap(east);
+        const here = toPoint(x, north);
+        let nearest = "";
+        let closest = -1;
+        for (const place of places) {
+            const closeness = place.point[0] * here[0] + place.point[1] * here[1] + place.point[2] * here[2];
+            if (place.rings.length === 0 && closeness > 0.9998) return place.code;
+            if (closeness > closest) {
+                closest = closeness;
+                nearest = place.code;
+            }
+        }
+        const country = World.countries.find(one => one.rings.some(ring => inside(ring, x, north)));
+        return country ? country.code : nearest;
+    }
+
+    function choose(code) {
+        face(code);
+        chosen(code);
+    }
+
+    function face(code) {
+        const place = places.find(one => one.code === code);
+        if (!place) return;
+        travel.stop();
+        eastward.to = longitude + wrap(place.at[0] - longitude);
+        northward.to = Math.max(-75, Math.min(75, place.at[1]));
+        travel.start();
+    }
+
+    function place(x, y) {
+        const right = (x - width / 2) / radius;
+        const up = (height / 2 - y) / radius;
+        const front = Math.sqrt(1 - right * right - up * up);
+        const tilt = latitude * Math.PI / 180;
+        const north = Math.asin(up * Math.cos(tilt) + front * Math.sin(tilt));
+        const east = Math.atan2(right, front * Math.cos(tilt) - up * Math.sin(tilt));
+        return [longitude + east * 180 / Math.PI, north * 180 / Math.PI];
+    }
+
+    onShownChanged: {
+        if (!shown) return;
+        const place = places.find(one => one.code === picked);
+        travel.stop();
+        eastward.to = place ? place.at[0] : 10;
+        northward.to = place ? Math.max(-75, Math.min(75, place.at[1])) : 25;
+        longitude = eastward.to - 90;
+        latitude = 0;
+        travel.start();
+    }
+    onLongitudeChanged: canvas.requestPaint()
+    onLatitudeChanged: canvas.requestPaint()
+    onAimedChanged: canvas.requestPaint()
+
+    ParallelAnimation {
+        id: travel
+
+        NumberAnimation { id: eastward; target: root; property: "longitude"; duration: 900; easing.type: Easing.OutExpo }
+        NumberAnimation { id: northward; target: root; property: "latitude"; duration: 900; easing.type: Easing.OutExpo }
+    }
+
+    Connections {
+        target: root.plugin.theme
+
+        function onSurface1Changed() {
+            canvas.requestPaint();
+        }
+
+        function onMauveChanged() {
+            canvas.requestPaint();
+        }
+    }
+
+    Canvas {
+        id: canvas
+
+        anchors.centerIn: parent
+        width: root.radius * 2
+        height: width
+
+        onPaint: {
+            const ctx = getContext("2d");
+            const size = root.radius;
+            const a = root.longitude * Math.PI / 180;
+            const b = root.latitude * Math.PI / 180;
+            const right = [-Math.sin(a), Math.cos(a), 0];
+            const up = [-Math.sin(b) * Math.cos(a), -Math.sin(b) * Math.sin(a), Math.cos(b)];
+            const front = [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)];
+            const along = (point, axis) => point[0] * axis[0] + point[1] * axis[1] + point[2] * axis[2];
+            const land = root.plugin.theme.overlay0;
+            const accent = root.plugin.theme.mauve;
+
+            ctx.reset();
+            ctx.beginPath();
+            ctx.arc(size, size, size, 0, Math.PI * 2);
+            ctx.fillStyle = root.plugin.theme.surface1;
+            ctx.fill();
+            ctx.clip();
+            ctx.strokeStyle = root.plugin.theme.surface1;
+            ctx.lineWidth = 1;
+
+            for (const place of root.places) {
+                ctx.fillStyle = place.code === root.aimed ? accent : land;
+                for (const ring of place.rings) {
+                    if (!ring.some(point => along(point, front) > 0)) continue;
+                    ctx.beginPath();
+                    for (const point of ring) {
+                        let x = along(point, right);
+                        let y = along(point, up);
+                        if (along(point, front) < 0) {
+                            const length = Math.hypot(x, y) || 1;
+                            x /= length;
+                            y /= length;
+                        }
+                        ctx.lineTo(size + x * size, size - y * size);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                }
+                if (place.rings.length === 0 && along(place.point, front) > 0) {
+                    ctx.beginPath();
+                    ctx.arc(size + along(place.point, right) * size, size - along(place.point, up) * size, place.code === root.aimed ? 4 : 1.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        visible: root.turning
+        width: root.plugin.s(6)
+        height: width
+        radius: width / 2
+        color: root.plugin.theme.text
+    }
+
+    DragHandler {
+        id: drag
+
+        target: null
+        onActiveChanged: {
+            travel.stop();
+            if (active) {
+                root.grabbed = Qt.point(root.longitude, root.latitude);
+                return;
+            }
+            const push = 0.2 * 180 / Math.PI / root.radius;
+            root.choose(root.countryAt(root.longitude - centroid.velocity.x * push, Math.max(-75, Math.min(75, root.latitude + centroid.velocity.y * push))));
+        }
+        onActiveTranslationChanged: {
+            if (!active) return;
+            root.longitude = root.grabbed.x - activeTranslation.x / root.radius * 180 / Math.PI;
+            root.latitude = Math.max(-75, Math.min(75, root.grabbed.y + activeTranslation.y / root.radius * 180 / Math.PI));
+        }
+    }
+
+    TapHandler {
+        onTapped: event => {
+            const x = event.position.x - root.width / 2;
+            const y = event.position.y - root.height / 2;
+            if (x * x + y * y < root.radius * root.radius) root.choose(root.countryAt(...root.place(event.position.x, event.position.y)));
+        }
+    }
+
+    HoverHandler {
+        cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+    }
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "serpantinum.radio",
+  "name": "@name",
+  "version": "1.0.0",
+  "description": "@description",
+  "authors": ["ilyamiro"],
+  "license": "MIT",
+  "homepage": "https://github.com/ilyamiro/serpantinum-radio",
+  "tags": ["radio", "music", "stations", "internet radio", "streaming"],
+  "api": 1,
+  "icon": "󰐹",
+  "i18n": "i18n",
+  "permissions": ["exec", "network", "audio"],
+  "main": "Main.qml",
+  "contributes": {
+    "barModules": [
+      { "id": "radio", "name": "@name", "icon": "󰐹", "face": "BarRadio.qml" }
+    ],
+    "popups": [
+      { "id": "radio", "file": "RadioPopup.qml", "width": 440, "height": 680 }
+    ],
+    "menuItems": [
+      { "id": "radio", "name": "@name", "icon": "󰐹", "action": { "popup": "radio" } }
+    ],
+    "settings": [
+      {
+        "key": "barText",
+        "type": "select",
+        "label": "@set_text",
+        "default": "song",
+        "options": [
+          { "value": "song", "label": "@text_song" },
+          { "value": "station", "label": "@text_station" },
+          { "value": "none", "label": "@text_none" }
+        ]
+      }
+    ]
+  }
+}
