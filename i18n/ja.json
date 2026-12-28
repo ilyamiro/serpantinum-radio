@@ -1,5 +1,5 @@
 {
-  "name": "ラジオ",
+  "name": "世界のラジオ",
   "description": "世界中のラジオ局をダイヤルで選べます。放送局の一覧は radio-browser.info から取得します",
   "set_text": "バーのテキスト",
   "text_song": "曲",
