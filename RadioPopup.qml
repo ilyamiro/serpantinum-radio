@@ -223,6 +223,7 @@ Popup {
                                 stepSize: 0.01
                                 settingKey: "volume"
                                 defaultValue: 1
+                                valueFormatter: value => Math.round(value * 100) + "%"
                                 onMoved: value => root.main.loudness(value)
                             }
                         }
