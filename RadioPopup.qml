@@ -42,7 +42,9 @@ Popup {
         if (visible) introAnim.restart();
     }
     onShownChanged: {
-        if (shown && main && main.found.length === 0) main.load();
+        if (!main) return;
+        if (!shown) search.clear();
+        else if (main.found.length === 0) main.load();
     }
 
     ParallelAnimation {
@@ -229,6 +231,8 @@ Popup {
                 transform: Rise {}
 
                 PluginInput {
+                    id: search
+
                     Layout.fillWidth: true
                     baseColor: root.plugin.theme.surface0
                     leadingIcon: "󰍉"
@@ -262,10 +266,11 @@ Popup {
                     icon: ({ "favourites": "󰋑", "globe": "󰇧" })[modelData] || ""
                     accentColor: picked ? plugin.theme.mauve : plugin.theme.surface0
                     textColor: picked ? plugin.theme.base : plugin.theme.text
-                    onClicked: root.main.tab = modelData
-                }
-
-                WheelHandler {
+                    onClicked: {
+                        search.clear();
+                        if (root.main.tab === modelData) root.main.load();
+                        root.main.tab = modelData;
+                    }
                     onWheel: event => tabs.flick((event.angleDelta.y || event.angleDelta.x) * 6, 0)
                 }
             }
@@ -298,14 +303,28 @@ Popup {
                         layoutDirection: Shell.I18n.layoutDirection
                         spacing: plugin.s(8)
 
-                        PluginText {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            horizontalAlignment: Shell.I18n.textAlignment
-                            text: root.main ? root.main.countryName(globe.aimed) || plugin.t("everywhere", "Everywhere") : ""
-                            textFormat: Text.PlainText
-                            font.pixelSize: plugin.s(16)
-                            font.bold: true
-                            elide: Text.ElideRight
+                            spacing: plugin.s(2)
+
+                            PluginText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Shell.I18n.textAlignment
+                                text: root.main ? root.main.countryName(globe.aimed) || plugin.t("everywhere", "Everywhere") : ""
+                                font.pixelSize: plugin.s(16)
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+
+                            PluginText {
+                                Layout.fillWidth: true
+                                visible: root.notice !== "" && !globe.turning
+                                horizontalAlignment: Shell.I18n.textAlignment
+                                text: root.notice
+                                font.pixelSize: plugin.s(11)
+                                color: plugin.theme.subtext0
+                                elide: Text.ElideRight
+                            }
                         }
 
                         Control {

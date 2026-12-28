@@ -23,6 +23,7 @@ PluginMain {
     property string missing: ""
     property var player: null
     property double playingSince: 0
+    property bool settled: false
 
     property string tab: "popular"
     property string query: ""
@@ -86,6 +87,19 @@ PluginMain {
         if (stream && stream.audio) stream.audio.volume = value;
     }
 
+    function setVolume(value) {
+        plugin.setSetting("volume", value);
+        loudness(value);
+    }
+
+    function follow() {
+        if (stream.audio.volumes.length === 0) return;
+        const heard = stream.audio.volume;
+        if (Math.abs(heard - volume) < 0.01) settled = true;
+        else if (settled) plugin.setSetting("volume", heard);
+        else loudness(volume);
+    }
+
     function isFavourite(one) {
         return one !== null && favourites.some(other => other.id === one.id);
     }
@@ -96,7 +110,7 @@ PluginMain {
 
     function read(line) {
         const title = line.match(/Metadata update for StreamTitle: (.*)/);
-        if (title) song = plain(title[1].trim());
+        if (title) song = /^\{|\ufffd/.test(title[1]) ? "" : tidy(title[1]);
         else if (line.startsWith("Output #0")) {
             phase = "playing";
             playingSince = Date.now();
@@ -144,7 +158,7 @@ PluginMain {
         const names = new Set();
         return (list || []).map(one => ({
             "id": one.stationuuid,
-            "name": plain(one.name.replace(/[\s_]+/g, " ").replace(/^[-*~|.• ]+|[-*~|• ]+$/g, "")),
+            "name": tidy(one.name),
             "url": one.url_resolved || one.url,
             "logo": /^https?:/.test(one.favicon) ? one.favicon : "",
             "place": countryName(one.countrycode),
@@ -155,6 +169,10 @@ PluginMain {
             names.add(key);
             return true;
         });
+    }
+
+    function tidy(text) {
+        return plain(text.replace(/[\s_]+/g, " ").replace(/^[-*~|.• ]+|[-*~|• ]+$/g, ""));
     }
 
     function plain(text) {
@@ -185,13 +203,21 @@ PluginMain {
         tab = "favourites";
         band = favourites;
     }
-    onVolumeChanged: loudness(volume)
-    onStreamChanged: loudness(volume)
-    onTabChanged: load()
-    onQueryChanged: load()
-    onCountryChanged: load()
+    onStationChanged: if (!station) stop()
+    onStreamChanged: settled = false
+    onTabChanged: Qt.callLater(load)
+    onQueryChanged: Qt.callLater(load)
+    onCountryChanged: Qt.callLater(load)
     onOnlineChanged: if (!online) stop()
     onAllowedChanged: if (!allowed) stop()
+
+    Connections {
+        target: root.stream ? root.stream.audio : null
+
+        function onVolumesChanged() {
+            root.follow();
+        }
+    }
 
     Component {
         id: playerComponent

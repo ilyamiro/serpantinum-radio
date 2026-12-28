@@ -26,6 +26,7 @@ Item {
     property real longitude: 10
     property real latitude: 25
     property point grabbed: Qt.point(0, 0)
+    property double moved: 0
 
     signal chosen(string code)
 
@@ -60,8 +61,8 @@ Item {
                 nearest = place.code;
             }
         }
-        const country = World.countries.find(one => one.rings.some(ring => inside(ring, x, north)));
-        return country ? country.code : nearest;
+        const under = World.countries.filter(one => one.rings.some(ring => inside(ring, x, north)));
+        return under.length > 0 ? under[under.length - 1].code : nearest;
     }
 
     function choose(code) {
@@ -146,11 +147,11 @@ Item {
             ctx.fillStyle = root.plugin.theme.surface1;
             ctx.fill();
             ctx.clip();
-            ctx.strokeStyle = root.plugin.theme.surface1;
             ctx.lineWidth = 1;
 
             for (const place of root.places) {
                 ctx.fillStyle = place.code === root.aimed ? accent : land;
+                ctx.strokeStyle = place.code === root.aimed ? accent : root.plugin.theme.surface1;
                 for (const ring of place.rings) {
                     if (!ring.some(point => along(point, front) > 0)) continue;
                     ctx.beginPath();
@@ -196,11 +197,12 @@ Item {
                 root.grabbed = Qt.point(root.longitude, root.latitude);
                 return;
             }
-            const push = 0.2 * 180 / Math.PI / root.radius;
+            const push = Date.now() - root.moved > 60 ? 0 : 0.2 * 180 / Math.PI / root.radius;
             root.choose(root.countryAt(root.longitude - centroid.velocity.x * push, Math.max(-75, Math.min(75, root.latitude + centroid.velocity.y * push))));
         }
         onActiveTranslationChanged: {
             if (!active) return;
+            root.moved = Date.now();
             root.longitude = root.grabbed.x - activeTranslation.x / root.radius * 180 / Math.PI;
             root.latitude = Math.max(-75, Math.min(75, root.grabbed.y + activeTranslation.y / root.radius * 180 / Math.PI));
         }

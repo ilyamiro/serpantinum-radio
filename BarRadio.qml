@@ -19,7 +19,7 @@ BarFace {
     onClicked: root.togglePopup("radio")
     onMiddleClicked: if (!isPreview && main) main.toggle()
     onScrolled: delta => {
-        if (!isPreview && main) plugin.setSetting("volume", Math.max(0, Math.min(1, main.volume + (delta > 0 ? 0.05 : -0.05))));
+        if (!isPreview && main) main.setVolume(Math.max(0, Math.min(1, main.volume + (delta > 0 ? 0.05 : -0.05))));
     }
 
     Row {
