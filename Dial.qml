@@ -21,7 +21,7 @@ Item {
 
     property real offset: Math.max(0, current) * stride
     property real grabbed: 0
-    property real noise: 0
+    property real ripple: 0
 
     signal tuned(int index)
 
@@ -30,7 +30,7 @@ Item {
     }
 
     function level(distance) {
-        if (connecting) return 0.45 * Math.abs(Math.sin(noise * (1.3 + (distance * 7.7 % 3)) + distance * 12.9));
+        if (connecting) return 0.16 * Math.pow(Math.max(0, Math.cos(distance * 0.3 - ripple)), 3) * Math.exp(-distance / 16);
         if (!playing || turning) return 0;
         const band = Math.min(levels.length - 2, Math.round(distance * 1.5) + 1);
         return (levels[band - 1] + levels[band] * 2 + levels[band + 1]) / 4;
@@ -41,11 +41,11 @@ Item {
         NumberAnimation { duration: 600; easing.type: Easing.OutExpo }
     }
 
-    NumberAnimation on noise {
+    NumberAnimation on ripple {
         running: root.connecting && root.shown
         from: 0
-        to: 1000
-        duration: 100000
+        to: Math.PI * 2
+        duration: 1800
         loops: Animation.Infinite
     }
 
