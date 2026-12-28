@@ -4,7 +4,7 @@ Radio stations from all over the world, in the bar of [Serpantinum](https://gith
 
 - A dial like on an old radio: drag it, let go, and it settles on the nearest station
 - The song that is playing, next to the station
-- A globe to spin: the country it stops on is where the stations come from
+- A globe to spin, and to zoom with the wheel: the country it stops on is where the stations come from
 - Search, genres, and a heart for the stations you want to keep
 - A shuffle button that takes you somewhere you have never been
 

@@ -23,6 +23,9 @@ Item {
         })
     }))
 
+    property real zoom: 1
+    property real magnified: zoom
+    readonly property real reach: radius * magnified
     property real longitude: 10
     property real latitude: 25
     property point grabbed: Qt.point(0, 0)
@@ -80,8 +83,8 @@ Item {
     }
 
     function place(x, y) {
-        const right = (x - width / 2) / radius;
-        const up = (height / 2 - y) / radius;
+        const right = (x - width / 2) / reach;
+        const up = (height / 2 - y) / reach;
         const front = Math.sqrt(1 - right * right - up * up);
         const tilt = latitude * Math.PI / 180;
         const north = Math.asin(up * Math.cos(tilt) + front * Math.sin(tilt));
@@ -95,6 +98,7 @@ Item {
         travel.stop();
         eastward.to = place ? place.at[0] : 10;
         northward.to = place ? Math.max(-75, Math.min(75, place.at[1])) : 25;
+        zoom = 1;
         longitude = eastward.to - 90;
         latitude = 0;
         travel.start();
@@ -102,6 +106,11 @@ Item {
     onLongitudeChanged: canvas.requestPaint()
     onLatitudeChanged: canvas.requestPaint()
     onAimedChanged: canvas.requestPaint()
+    onMagnifiedChanged: canvas.requestPaint()
+
+    Behavior on magnified {
+        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+    }
 
     ParallelAnimation {
         id: travel
@@ -132,6 +141,7 @@ Item {
         onPaint: {
             const ctx = getContext("2d");
             const size = root.radius;
+            const reach = root.reach;
             const a = root.longitude * Math.PI / 180;
             const b = root.latitude * Math.PI / 180;
             const right = [-Math.sin(a), Math.cos(a), 0];
@@ -163,7 +173,7 @@ Item {
                             x /= length;
                             y /= length;
                         }
-                        ctx.lineTo(size + x * size, size - y * size);
+                        ctx.lineTo(size + x * reach, size - y * reach);
                     }
                     ctx.closePath();
                     ctx.fill();
@@ -171,7 +181,7 @@ Item {
                 }
                 if (place.rings.length === 0 && along(place.point, front) > 0) {
                     ctx.beginPath();
-                    ctx.arc(size + along(place.point, right) * size, size - along(place.point, up) * size, place.code === root.aimed ? 4 : 1.2, 0, Math.PI * 2);
+                    ctx.arc(size + along(place.point, right) * reach, size - along(place.point, up) * reach, (place.code === root.aimed ? 4 : 1.2) * Math.sqrt(root.magnified), 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
@@ -197,15 +207,20 @@ Item {
                 root.grabbed = Qt.point(root.longitude, root.latitude);
                 return;
             }
-            const push = Date.now() - root.moved > 60 ? 0 : 0.2 * 180 / Math.PI / root.radius;
+            const push = Date.now() - root.moved > 60 ? 0 : 0.2 * 180 / Math.PI / root.reach;
             root.choose(root.countryAt(root.longitude - centroid.velocity.x * push, Math.max(-75, Math.min(75, root.latitude + centroid.velocity.y * push))));
         }
         onActiveTranslationChanged: {
             if (!active) return;
             root.moved = Date.now();
-            root.longitude = root.grabbed.x - activeTranslation.x / root.radius * 180 / Math.PI;
-            root.latitude = Math.max(-75, Math.min(75, root.grabbed.y + activeTranslation.y / root.radius * 180 / Math.PI));
+            root.longitude = root.grabbed.x - activeTranslation.x / root.reach * 180 / Math.PI;
+            root.latitude = Math.max(-75, Math.min(75, root.grabbed.y + activeTranslation.y / root.reach * 180 / Math.PI));
         }
+    }
+
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => root.zoom = Math.max(1, Math.min(6, root.zoom * Math.pow(1.2, event.angleDelta.y / 120)))
     }
 
     TapHandler {
