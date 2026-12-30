@@ -12,6 +12,7 @@
   "icon": "󰐹",
   "i18n": "i18n",
   "permissions": ["exec", "network", "audio"],
+  "programs": ["bash", "ffmpeg", "pw-play", "setpriv"],
   "main": "Main.qml",
   "contributes": {
     "barModules": [
