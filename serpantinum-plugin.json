@@ -20,6 +20,9 @@
     "popups": [
       { "id": "radio", "file": "RadioPopup.qml", "width": 440, "height": 680 }
     ],
+    "launcher": [
+      { "id": "open", "name": "@name", "file": "LauncherEntry.qml", "global": true }
+    ],
     "menuItems": [
       { "id": "radio", "name": "@name", "icon": "󰐹", "action": { "popup": "radio" } }
     ],

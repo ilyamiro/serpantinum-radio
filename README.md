@@ -16,7 +16,7 @@ Radio stations from all over the world, in the bar of [Serpantinum](https://gith
 serpantinum plugin install serpantinum.radio
 ```
 
-Add **World radio** to the bar and click it. A middle click starts and stops the radio, and scrolling changes its volume.
+Add **World radio** to the bar and click it, or open it from the launcher. A middle click starts and stops the radio, and scrolling changes its volume.
 
 It plays with `ffmpeg` and `pw-play`, which Serpantinum already installs. They run only while the radio is on.
 
