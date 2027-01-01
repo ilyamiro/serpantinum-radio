@@ -10,10 +10,11 @@ BarFace {
     readonly property var main: plugin ? plugin.main : null
     readonly property bool playing: main !== null && main.phase === "playing"
     readonly property string label: {
-        if (isPreview) return plugin.t("name", "World radio");
-        if (!playing || isVertical) return "";
         const choice = plugin.setting("barText");
-        return choice === "none" ? "" : (choice === "song" && main.song !== "" ? main.song : main.station.name);
+        if (choice === "none" || isVertical) return "";
+        if (isPreview) return plugin.t("name", "World radio");
+        if (!playing) return "";
+        return choice === "song" && main.song !== "" ? main.song : main.station.name;
     }
 
     onClicked: root.togglePopup("radio")
@@ -109,7 +110,7 @@ BarFace {
             anchors.verticalCenter: parent.verticalCenter
             text: "󰐹"
             font.pixelSize: root.s(16)
-            color: root.playing ? plugin.theme.mauve : plugin.theme.text
+            color: root.playing || root.isPreview ? plugin.theme.accentColor(plugin.setting("barAccent", "mauve")) : plugin.theme.text
         }
 
         MarqueeText {
